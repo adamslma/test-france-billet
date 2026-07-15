@@ -9,7 +9,7 @@ public sealed class FoodArticle : Article
     public FoodArticle(
         Ean13 ean13,
         string name,
-        decimal priceHt,
+        Money priceHt,
         DateOnly expirationDate,
         ConsumptionType consumptionType)
         : base(ean13, name, priceHt)
@@ -23,7 +23,7 @@ public sealed class FoodArticle : Article
 
     public void UpdateDetails(
         string name,
-        decimal priceHt,
+        Money priceHt,
         DateOnly expirationDate,
         ConsumptionType consumptionType)
     {
@@ -44,7 +44,7 @@ public sealed class FoodArticle : Article
         return ExpirationDate < todayUtc ? 0 : CalculateCurrentStock();
     }
 
-    public override decimal CalculatePriceTtc()
+    public override Money CalculatePriceTtc()
     {
         var vatRate = ConsumptionType switch
         {

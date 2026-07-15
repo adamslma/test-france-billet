@@ -9,7 +9,7 @@ public abstract class Article
     private readonly List<StockMovement> _stockMovements = [];
     private readonly IReadOnlyCollection<StockMovement> _stockMovementsView;
 
-    protected Article(Ean13 ean13, string name, decimal priceHt)
+    protected Article(Ean13 ean13, string name, Money priceHt)
     {
         if (ean13 is null)
         {
@@ -17,6 +17,8 @@ public abstract class Article
         }
 
         Ean13 = ean13;
+        PriceHt = priceHt
+            ?? throw new DomainException("An article price excluding VAT is required.");
         UpdateCommonDetails(name, priceHt);
         _stockMovementsView = _stockMovements.AsReadOnly();
     }
@@ -25,7 +27,7 @@ public abstract class Article
 
     public string Name { get; private set; } = string.Empty;
 
-    public decimal PriceHt { get; private set; }
+    public Money PriceHt { get; private set; }
 
     public IReadOnlyCollection<StockMovement> StockMovements => _stockMovementsView;
 
@@ -83,30 +85,25 @@ public abstract class Article
 
     public abstract int CalculateSellableStock();
 
-    public abstract decimal CalculatePriceTtc();
+    public abstract Money CalculatePriceTtc();
 
-    protected void UpdateCommonDetails(string name, decimal priceHt)
+    protected void UpdateCommonDetails(string name, Money priceHt)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new DomainException("An article name cannot be empty.");
         }
 
-        if (priceHt < 0m)
+        if (priceHt is null)
         {
-            throw new DomainException("An article price excluding VAT cannot be negative.");
+            throw new DomainException("An article price excluding VAT is required.");
         }
 
         Name = name.Trim();
         PriceHt = priceHt;
     }
 
-    protected decimal ApplyVat(VatRate vatRate)
-    {
-        var priceTtc = PriceHt * (1m + vatRate.Value / 100m);
-
-        return decimal.Round(priceTtc, 2, MidpointRounding.AwayFromZero);
-    }
+    protected Money ApplyVat(VatRate vatRate) => PriceHt.AddVat(vatRate);
 
     private void AddMovement(MovementType type, int quantity)
     {

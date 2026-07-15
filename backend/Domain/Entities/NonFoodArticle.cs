@@ -9,7 +9,7 @@ public sealed class NonFoodArticle : Article
     public NonFoodArticle(
         Ean13 ean13,
         string name,
-        decimal priceHt,
+        Money priceHt,
         PackagingLevel packagingLevel)
         : base(ean13, name, priceHt)
     {
@@ -20,7 +20,7 @@ public sealed class NonFoodArticle : Article
 
     public void UpdateDetails(
         string name,
-        decimal priceHt,
+        Money priceHt,
         PackagingLevel packagingLevel)
     {
         if (!Enum.IsDefined(packagingLevel))
@@ -39,5 +39,5 @@ public sealed class NonFoodArticle : Article
             : CalculateCurrentStock();
     }
 
-    public override decimal CalculatePriceTtc() => ApplyVat(VatRate.Standard);
+    public override Money CalculatePriceTtc() => ApplyVat(VatRate.Standard);
 }

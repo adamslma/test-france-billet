@@ -1,12 +1,7 @@
+using StockManagement.Application.Dtos;
 using StockManagement.Domain.Enums;
 
 namespace StockManagement.Api.Contracts;
-
-public enum ArticleKind
-{
-    Food,
-    NonFood
-}
 
 public sealed record CreateArticleRequest(
     string Ean13,

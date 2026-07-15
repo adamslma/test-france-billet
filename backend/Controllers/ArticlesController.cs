@@ -57,36 +57,15 @@ public sealed class ArticlesController : ControllerBase
     public async Task<ActionResult<ArticleResponseDto>> Create(
         [FromBody] CreateArticleRequest request)
     {
-        var article = request switch
-        {
-            {
-                Type: ArticleKind.Food, ExpirationDate: { } expirationDate,
-                ConsumptionType: { } consumptionType
-            } =>
-                await _articleService.AddFoodArticleAsync(
-                new CreateFoodArticleDto(
-                    request.Ean13,
-                    request.Name,
-                    request.PriceHt,
-                    expirationDate,
-                    consumptionType)),
-
-            { Type: ArticleKind.NonFood, PackagingLevel: { } packagingLevel } =>
-                await _articleService.AddNonFoodArticleAsync(
-                new CreateNonFoodArticleDto(
-                    request.Ean13,
-                    request.Name,
-                    request.PriceHt,
-                    packagingLevel)),
-
-            { Type: ArticleKind.Food } => throw new BadHttpRequestException(
-                "A food article requires expirationDate and consumptionType."),
-
-            { Type: ArticleKind.NonFood } => throw new BadHttpRequestException(
-                "A non-food article requires packagingLevel."),
-
-            _ => throw new BadHttpRequestException("The article type is not supported.")
-        };
+        var article = await _articleService.AddArticleAsync(
+            new CreateArticleDto(
+                request.Ean13,
+                request.Name,
+                request.PriceHt,
+                request.Type,
+                request.ExpirationDate,
+                request.ConsumptionType,
+                request.PackagingLevel));
 
         return StatusCode(StatusCodes.Status201Created, article);
     }
@@ -99,36 +78,15 @@ public sealed class ArticlesController : ControllerBase
         string ean,
         [FromBody] UpdateArticleRequest request)
     {
-        var article = request switch
-        {
-            {
-                Type: ArticleKind.Food, ExpirationDate: { } expirationDate,
-                ConsumptionType: { } consumptionType
-            } =>
-                await _articleService.UpdateFoodArticleAsync(
-                    new UpdateFoodArticleDto(
-                        ean,
-                        request.Name,
-                        request.PriceHt,
-                        expirationDate,
-                        consumptionType)),
-
-            { Type: ArticleKind.NonFood, PackagingLevel: { } packagingLevel } =>
-                await _articleService.UpdateNonFoodArticleAsync(
-                    new UpdateNonFoodArticleDto(
-                        ean,
-                        request.Name,
-                        request.PriceHt,
-                        packagingLevel)),
-
-            { Type: ArticleKind.Food } => throw new BadHttpRequestException(
-                "A food article requires expirationDate and consumptionType."),
-
-            { Type: ArticleKind.NonFood } => throw new BadHttpRequestException(
-                "A non-food article requires packagingLevel."),
-
-            _ => throw new BadHttpRequestException("The article type is not supported.")
-        };
+        var article = await _articleService.UpdateArticleAsync(
+            new UpdateArticleDto(
+                ean,
+                request.Name,
+                request.PriceHt,
+                request.Type,
+                request.ExpirationDate,
+                request.ConsumptionType,
+                request.PackagingLevel));
 
         return Ok(article);
     }

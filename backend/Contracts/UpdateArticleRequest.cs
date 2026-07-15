@@ -1,3 +1,4 @@
+using StockManagement.Application.Dtos;
 using StockManagement.Domain.Enums;
 
 namespace StockManagement.Api.Contracts;

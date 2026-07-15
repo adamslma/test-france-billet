@@ -27,6 +27,9 @@ internal sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
             .IsRequired();
 
         builder.Property(article => article.PriceHt)
+            .HasConversion(
+                price => price.Amount,
+                amount => new Money(amount))
             .HasPrecision(18, 2)
             .IsRequired();
 

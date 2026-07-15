@@ -5,7 +5,7 @@ Ce fichier sert de routeur. Selon la tâche demandée, charge les fichiers de co
 
 ## Navigation et Contexte
 
-- **Pour comprendre les règles métiers et l'architecture globale :** Lis obligatoirement `.agents/context/architecture.md`
+- **Pour comprendre les règles métiers et l'architecture globale :** Lis obligatoirement `.agents/context/ARCHITECTURE.md`
 - **Pour développer ou modifier le Backend (.NET/C#) :** Adopte le persona `.agents/personas/backend_expert.md`
 - **Pour développer ou modifier le Frontend (React/TS) :** Adopte le persona `.agents/personas/frontend_expert.md`
 
