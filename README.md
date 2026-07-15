@@ -116,7 +116,28 @@ Vite expose l'interface sur `http://localhost:5173`. Par défaut, elle appelle
 
 ## Vérifications
 
-Les commandes utilisées pour valider la solution sont :
+Les tests unitaires backend sont regroupés dans deux projets xUnit :
+
+- `StockManagement.Domain.Tests` couvre les invariants du Domain sans mocks,
+  notamment `Ean13` et l'algorithme FEFO de `FoodArticle`.
+- `StockManagement.Application.Tests` couvre l'orchestration applicative avec
+  mocks `NSubstitute`, notamment l'appel au repository lors de la création d'un
+  article.
+
+Depuis la racine du dépôt, lancer toute la suite de tests :
+
+```powershell
+dotnet test .\test-france-billet.sln
+```
+
+Pour cibler un projet de tests précis :
+
+```powershell
+dotnet test .\backend\tests\StockManagement.Domain.Tests\StockManagement.Domain.Tests.csproj
+dotnet test .\backend\tests\StockManagement.Application.Tests\StockManagement.Application.Tests.csproj
+```
+
+Les autres commandes utilisées pour valider la solution sont :
 
 ```powershell
 dotnet build .\test-france-billet.sln --configuration Release
@@ -128,7 +149,7 @@ npm run build
 ## Intelligence artificielle utilisée
 
 Le développement et l'audit ont été assistés par **OpenAI Codex basé sur
-GPT-5.6 l'IA a été utilisée pour analyser l'ensemble du backend C# et du
+GPT-5.6 Sol, l'IA a été utilisée pour analyser l'ensemble du backend C# et du
 frontend React, identifier les violations DDD/hexagonales, proposer et générer
 les correctifs, puis vérifier les dépendances et les builds.
 
@@ -141,4 +162,4 @@ règle métier.
 
 Estimation du temps total consacré à l'analyse, à la conception, aux correctifs,
 à la reprise de l'inventaire alimentaire, au nettoyage du frontend et aux
-validations finales : **environ 12 heures**.
+validations finales : **environ 5 heures**.
