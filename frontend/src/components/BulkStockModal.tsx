@@ -23,6 +23,10 @@ export function BulkStockModal({
   onSuccess,
 }: BulkStockModalProps) {
   const [quantities, setQuantities] = useState<Record<string, string>>({})
+  const [expirationDates, setExpirationDates] = useState<Record<string, string>>({})
+  const [batchQuantities, setBatchQuantities] = useState<
+    Record<string, Record<string, string>>
+  >({})
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isProvisioning = action === 'provision'
@@ -48,26 +52,48 @@ export function BulkStockModal({
     const operations: BulkOperationRequest[] = []
 
     for (const article of articles) {
+      if (!isProvisioning && article.requiresExpirationDate) {
+        const batches = article.batches ?? []
+        const values = batchQuantities[article.ean13] ?? {}
+        const hasCount = batches.some(
+          (batch) => (values[batch.id] ?? '').trim() !== '',
+        )
+
+        if (!hasCount) {
+          continue
+        }
+
+        const countedBatches = batches
+          .filter((batch) => (values[batch.id] ?? '').trim() !== '')
+          .map((batch) => ({
+            batchId: batch.id,
+            countedQuantity: Number(values[batch.id]),
+          }))
+
+        operations.push({
+          ean13: article.ean13,
+          countedBatches,
+        })
+        continue
+      }
+
       const value = quantities[article.ean13]?.trim()
       if (!value) {
         continue
       }
 
-      if (!/^\d+$/.test(value)) {
-        setError(`La quantité de « ${article.name} » doit être un entier.`)
-        return null
-      }
-
       const quantity = Number(value)
-      if (
-        !Number.isSafeInteger(quantity)
-        || (isProvisioning ? quantity <= 0 : quantity < 0)
-      ) {
-        setError(`La quantité de « ${article.name} » est invalide.`)
-        return null
-      }
 
-      operations.push({ ean13: article.ean13, quantity })
+      if (isProvisioning && article.requiresExpirationDate) {
+        const expirationDate = expirationDates[article.ean13]
+        operations.push({
+          ean13: article.ean13,
+          quantity,
+          ...(expirationDate ? { expirationDate } : {}),
+        })
+      } else {
+        operations.push({ ean13: article.ean13, quantity })
+      }
     }
 
     if (operations.length === 0) {
@@ -130,6 +156,9 @@ export function BulkStockModal({
                 <tr>
                   <th className="px-4 py-3" scope="col">Article</th>
                   <th className="px-4 py-3 text-right" scope="col">Stock actuel</th>
+                  {isProvisioning && (
+                    <th className="px-4 py-3" scope="col">DLC du lot</th>
+                  )}
                   <th className="px-4 py-3 text-right" scope="col">
                     {isProvisioning ? 'Quantité ajoutée' : 'Quantité comptée'}
                   </th>
@@ -145,25 +174,83 @@ export function BulkStockModal({
                     <td className="px-4 py-3 text-right text-gray-700">
                       {article.currentStock}
                     </td>
+                    {isProvisioning && (
+                      <td className="px-4 py-3">
+                        {article.requiresExpirationDate ? (
+                          <input
+                            aria-label={`DLC pour ${article.name}`}
+                            className="w-40 rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                            disabled={isSubmitting}
+                            onChange={(event) => {
+                              setExpirationDates((current) => ({
+                                ...current,
+                                [article.ean13]: event.target.value,
+                              }))
+                              setError(null)
+                            }}
+                            type="date"
+                            value={expirationDates[article.ean13] ?? ''}
+                          />
+                        ) : (
+                          <span className="text-gray-400">—</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-right">
-                      <input
-                        aria-label={`Quantité pour ${article.name}`}
-                        className="w-28 rounded border border-gray-300 px-3 py-2 text-right outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
-                        disabled={isSubmitting}
-                        inputMode="numeric"
-                        min={isProvisioning ? 1 : 0}
-                        onChange={(event) => {
-                          setQuantities((current) => ({
-                            ...current,
-                            [article.ean13]: event.target.value,
-                          }))
-                          setError(null)
-                        }}
-                        placeholder="—"
-                        step="1"
-                        type="number"
-                        value={quantities[article.ean13] ?? ''}
-                      />
+                      {!isProvisioning && article.requiresExpirationDate ? (
+                        <div className="space-y-2">
+                          {(article.batches ?? []).length === 0 ? (
+                            <span className="text-xs text-gray-400">Aucun lot</span>
+                          ) : (article.batches ?? []).map((batch) => (
+                            <label
+                              className="flex items-center justify-end gap-2"
+                              key={batch.id}
+                            >
+                              <span className="text-xs text-gray-500">
+                                {batch.id.slice(0, 6)}
+                              </span>
+                              <input
+                                aria-label={`Quantité du lot ${batch.id} pour ${article.name}`}
+                                className="w-24 rounded border border-gray-300 px-3 py-2 text-right outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                                disabled={isSubmitting}
+                                inputMode="numeric"
+                                onChange={(event) => {
+                                  setBatchQuantities((current) => ({
+                                    ...current,
+                                    [article.ean13]: {
+                                      ...current[article.ean13],
+                                      [batch.id]: event.target.value,
+                                    },
+                                  }))
+                                  setError(null)
+                                }}
+                                placeholder={String(batch.remainingQuantity)}
+                                step="1"
+                                type="number"
+                                value={batchQuantities[article.ean13]?.[batch.id] ?? ''}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <input
+                          aria-label={`Quantité pour ${article.name}`}
+                          className="w-28 rounded border border-gray-300 px-3 py-2 text-right outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                          disabled={isSubmitting}
+                          inputMode="numeric"
+                          onChange={(event) => {
+                            setQuantities((current) => ({
+                              ...current,
+                              [article.ean13]: event.target.value,
+                            }))
+                            setError(null)
+                          }}
+                          placeholder="—"
+                          step="1"
+                          type="number"
+                          value={quantities[article.ean13] ?? ''}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

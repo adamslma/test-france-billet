@@ -13,6 +13,18 @@ export interface StockMovement {
   occurredAt: string
 }
 
+export interface FoodBatch {
+  id: string
+  remainingQuantity: number
+  expirationDate: string
+  isExpired: boolean
+}
+
+export interface BatchInventoryCount {
+  batchId: string
+  countedQuantity: number
+}
+
 export interface Article {
   ean13: string
   name: string
@@ -20,22 +32,25 @@ export interface Article {
   priceTtc: number
   currentStock: number
   sellableStock: number
+  canBeSold: boolean
+  maximumSaleQuantity: number
+  requiresExpirationDate: boolean
   articleType: 'FoodArticle' | 'NonFoodArticle'
-  expirationDate: string | null
+  batches: FoodBatch[] | null
   consumptionType: ConsumptionType | null
   packagingLevel: PackagingLevel | null
 }
 
 export interface FoodArticle extends Article {
   articleType: 'FoodArticle'
-  expirationDate: string
+  batches: FoodBatch[]
   consumptionType: ConsumptionType
   packagingLevel: null
 }
 
 export interface NonFoodArticle extends Article {
   articleType: 'NonFoodArticle'
-  expirationDate: null
+  batches: null
   consumptionType: null
   packagingLevel: PackagingLevel
 }
@@ -47,7 +62,8 @@ export interface CreateFoodArticleRequest {
   name: string
   priceHt: number
   type: 'food'
-  expirationDate: string
+  initialQuantity: number | null
+  initialExpirationDate: string | null
   consumptionType: ConsumptionType
   packagingLevel?: null
 }
@@ -57,7 +73,8 @@ export interface CreateNonFoodArticleRequest {
   name: string
   priceHt: number
   type: 'nonFood'
-  expirationDate?: null
+  initialQuantity?: null
+  initialExpirationDate?: null
   consumptionType?: null
   packagingLevel: PackagingLevel
 }
@@ -68,21 +85,31 @@ export type CreateArticleRequest =
 
 export interface ProvisionStockRequest {
   quantity: number
+  expirationDate?: string
 }
 
-export interface InventoryRequest {
-  countedQuantity: number
-}
+export type InventoryRequest =
+  | {
+      countedQuantity: number
+      countedBatches?: null
+    }
+  | {
+      countedQuantity?: null
+      countedBatches: BatchInventoryCount[]
+    }
 
 export interface SaleStockRequest {
   quantity: number
+}
+
+export interface UpdateBatchDlcRequest {
+  newExpirationDate: string
 }
 
 export interface UpdateFoodArticleRequest {
   name: string
   priceHt: number
   type: 'food'
-  expirationDate: string
   consumptionType: ConsumptionType
   packagingLevel?: null
 }
@@ -91,7 +118,6 @@ export interface UpdateNonFoodArticleRequest {
   name: string
   priceHt: number
   type: 'nonFood'
-  expirationDate?: null
   consumptionType?: null
   packagingLevel: PackagingLevel
 }
@@ -108,5 +134,7 @@ export interface ArticleSearchCriteria {
 
 export interface BulkOperationRequest {
   ean13: string
-  quantity: number
+  quantity?: number
+  expirationDate?: string
+  countedBatches?: BatchInventoryCount[]
 }

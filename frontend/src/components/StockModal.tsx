@@ -24,11 +24,22 @@ export function StockModal({
   onSuccess,
 }: StockModalProps) {
   const [quantity, setQuantity] = useState('')
+  const [expirationDate, setExpirationDate] = useState('')
+  const batches = article.batches ?? []
+  const [batchQuantities, setBatchQuantities] = useState<Record<string, string>>(
+    () => Object.fromEntries(
+      batches.map((batch) => [batch.id, String(batch.remainingQuantity)]),
+    ),
+  )
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const isProvisioning = action === 'provision'
   const isInventory = action === 'inventory'
+  const requiresExpirationDate =
+    isProvisioning && article.requiresExpirationDate
+  const requiresBatchCounts =
+    isInventory && article.requiresExpirationDate
   const title = isProvisioning
     ? 'Approvisionner le stock'
     : isInventory
@@ -58,36 +69,31 @@ export function StockModal({
     event.preventDefault()
     setError(null)
 
-    if (!/^\d+$/.test(quantity)) {
-      setError('Saisissez une quantité entière valide.')
-      return
-    }
-
-    const parsedQuantity = Number(quantity)
-    const isInvalid =
-      !Number.isSafeInteger(parsedQuantity) ||
-      (isInventory ? parsedQuantity < 0 : parsedQuantity <= 0)
-
-    if (isInvalid) {
-      setError(
-        isInventory
-          ? 'Le stock compté ne peut pas être négatif.'
-          : 'La quantité doit être supérieure à zéro.',
-      )
-      return
-    }
+    const parsedQuantity = requiresBatchCounts ? null : Number(quantity)
+    const countedBatches = requiresBatchCounts
+      ? batches.map((batch) => ({
+        batchId: batch.id,
+        countedQuantity: Number(batchQuantities[batch.id]?.trim() ?? ''),
+      }))
+      : null
 
     setIsSubmitting(true)
 
     try {
       if (isProvisioning) {
-        await provisionStock(article.ean13, { quantity: parsedQuantity })
-      } else if (isInventory) {
-        await submitInventory(article.ean13, {
-          countedQuantity: parsedQuantity,
+        await provisionStock(article.ean13, {
+          quantity: parsedQuantity!,
+          ...(requiresExpirationDate ? { expirationDate } : {}),
         })
+      } else if (isInventory) {
+        await submitInventory(
+          article.ean13,
+          requiresBatchCounts
+            ? { countedBatches: countedBatches ?? [] }
+            : { countedQuantity: parsedQuantity! },
+        )
       } else {
-        await recordSale(article.ean13, { quantity: parsedQuantity })
+        await recordSale(article.ean13, { quantity: parsedQuantity! })
       }
 
       await onSuccess()
@@ -126,36 +132,101 @@ export function StockModal({
         </div>
 
         <form onSubmit={handleSubmit}>
-          <label
-            className="mb-2 block text-sm font-medium text-gray-800"
-            htmlFor="stock-quantity"
-          >
-            {isProvisioning
-              ? 'Quantité à ajouter'
-              : isInventory
-                ? 'Quantité comptée'
-                : 'Quantité vendue'}
-          </label>
-          <input
-            aria-describedby={error ? 'stock-modal-error' : undefined}
-            className="w-full rounded border border-gray-300 px-3 py-2 text-gray-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
-            disabled={isSubmitting}
-            id="stock-quantity"
-            inputMode="numeric"
-            max={action === 'sale' ? article.sellableStock : undefined}
-            min={isInventory ? 0 : 1}
-            name="quantity"
-            onChange={(event) => {
-              setQuantity(event.target.value)
-              setError(null)
-            }}
-            placeholder="0"
-            ref={inputRef}
-            required
-            step="1"
-            type="number"
-            value={quantity}
-          />
+          {requiresBatchCounts ? (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-gray-800">
+                Quantité physique comptée par lot
+              </p>
+              {batches.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  Aucun lot : l'inventaire enregistrera un stock nul.
+                </p>
+              ) : batches.map((batch) => (
+                <label
+                  className="grid grid-cols-[1fr_8rem] items-center gap-3"
+                  key={batch.id}
+                >
+                  <span className="text-sm text-gray-700">
+                    Lot {batch.id.slice(0, 8)} · DLC {batch.expirationDate.slice(0, 10)}
+                  </span>
+                  <input
+                    aria-describedby={error ? 'stock-modal-error' : undefined}
+                    className="w-full rounded border border-gray-300 px-3 py-2 text-right text-gray-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                    disabled={isSubmitting}
+                    inputMode="numeric"
+                    onChange={(event) => {
+                      setBatchQuantities((current) => ({
+                        ...current,
+                        [batch.id]: event.target.value,
+                      }))
+                      setError(null)
+                    }}
+                    required
+                    step="1"
+                    type="number"
+                    value={batchQuantities[batch.id] ?? ''}
+                  />
+                </label>
+              ))}
+            </div>
+          ) : (
+            <>
+              <label
+                className="mb-2 block text-sm font-medium text-gray-800"
+                htmlFor="stock-quantity"
+              >
+                {isProvisioning
+                  ? 'Quantité à ajouter'
+                  : isInventory
+                    ? 'Quantité comptée'
+                    : 'Quantité vendue'}
+              </label>
+              <input
+                aria-describedby={error ? 'stock-modal-error' : undefined}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-gray-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                disabled={isSubmitting}
+                id="stock-quantity"
+                inputMode="numeric"
+                max={action === 'sale' ? article.maximumSaleQuantity : undefined}
+                name="quantity"
+                onChange={(event) => {
+                  setQuantity(event.target.value)
+                  setError(null)
+                }}
+                placeholder="0"
+                ref={inputRef}
+                required
+                step="1"
+                type="number"
+                value={quantity}
+              />
+            </>
+          )}
+
+          {requiresExpirationDate && (
+            <div className="mt-4">
+              <label
+                className="mb-2 block text-sm font-medium text-gray-800"
+                htmlFor="stock-expiration-date"
+              >
+                Date limite de consommation
+              </label>
+              <input
+                aria-describedby={error ? 'stock-modal-error' : undefined}
+                className="w-full rounded border border-gray-300 px-3 py-2 text-gray-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-gray-100"
+                disabled={isSubmitting}
+                id="stock-expiration-date"
+                name="expirationDate"
+                onChange={(event) => {
+                  setExpirationDate(event.target.value)
+                  setError(null)
+                }}
+                required
+                type="date"
+                value={expirationDate}
+              />
+            </div>
+          )}
 
           {error && (
             <p

@@ -8,6 +8,7 @@ import type {
   ProvisionStockRequest,
   SaleStockRequest,
   StockMovement,
+  UpdateBatchDlcRequest,
   UpdateArticleRequest,
 } from '../types/article'
 
@@ -99,6 +100,20 @@ export function recordSale(
     `${ARTICLES_PATH}/${encodeURIComponent(ean13)}/sale`,
     {
       method: 'POST',
+      body: JSON.stringify(request),
+    },
+  )
+}
+
+export function updateBatchDlc(
+  ean13: string,
+  batchId: string,
+  request: UpdateBatchDlcRequest,
+): Promise<ArticleResponse> {
+  return apiClient<ArticleResponse>(
+    `${ARTICLES_PATH}/${encodeURIComponent(ean13)}/batches/${encodeURIComponent(batchId)}/dlc`,
+    {
+      method: 'PUT',
       body: JSON.stringify(request),
     },
   )

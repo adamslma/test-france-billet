@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getArticles, searchArticles } from '../services/articleService'
-import type { ArticleResponse, ArticleSearchCriteria } from '../types/article'
+import type {
+  ArticleResponse,
+  ArticleSearchCriteria,
+} from '../types/article'
 import { getErrorMessage } from '../utils/getErrorMessage'
 import { ArticleCreateModal } from './ArticleCreateModal'
 import { ArticleEditModal } from './ArticleEditModal'
@@ -9,6 +12,7 @@ import {
   BulkStockModal,
   type BulkStockAction,
 } from './BulkStockModal'
+import { BatchManagerModal } from './BatchManagerModal'
 import { DeleteArticleModal } from './DeleteArticleModal'
 import { HistoryModal } from './HistoryModal'
 import { StockModal, type StockAction } from './StockModal'
@@ -38,6 +42,7 @@ export function ArticleList() {
     useState<SelectedStockAction | null>(null)
   const [editingArticle, setEditingArticle] = useState<ArticleResponse | null>(null)
   const [historyArticle, setHistoryArticle] = useState<ArticleResponse | null>(null)
+  const [batchArticle, setBatchArticle] = useState<ArticleResponse | null>(null)
   const [deletingArticle, setDeletingArticle] = useState<ArticleResponse | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [bulkAction, setBulkAction] = useState<BulkStockAction | null>(null)
@@ -91,6 +96,7 @@ export function ArticleList() {
     setSelectedStockAction(null)
     setEditingArticle(null)
     setDeletingArticle(null)
+    setBatchArticle(null)
     setIsCreating(false)
     setBulkAction(null)
     await loadArticles(activeCriteria)
@@ -198,10 +204,7 @@ export function ArticleList() {
                       <StockBadge value={article.currentStock} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-right">
-                      <StockBadge
-                        isUnavailable={article.sellableStock < article.currentStock}
-                        value={article.sellableStock}
-                      />
+                      <StockBadge value={article.sellableStock} />
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex min-w-96 flex-wrap justify-end gap-2">
@@ -216,7 +219,7 @@ export function ArticleList() {
                         </button>
                         <button
                           className="rounded border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={article.sellableStock === 0}
+                          disabled={!article.canBeSold}
                           onClick={() =>
                             setSelectedStockAction({ article, action: 'sale' })
                           }
@@ -240,6 +243,15 @@ export function ArticleList() {
                         >
                           Modifier
                         </button>
+                        {article.requiresExpirationDate && (
+                          <button
+                            className="rounded border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-medium text-violet-800 hover:bg-violet-100"
+                            onClick={() => setBatchArticle(article)}
+                            type="button"
+                          >
+                            Gérer les lots
+                          </button>
+                        )}
                         <button
                           className="rounded border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
                           onClick={() => setHistoryArticle(article)}
@@ -301,6 +313,14 @@ export function ArticleList() {
         <HistoryModal
           article={historyArticle}
           onClose={() => setHistoryArticle(null)}
+        />
+      )}
+
+      {batchArticle && (
+        <BatchManagerModal
+          article={batchArticle}
+          onClose={() => setBatchArticle(null)}
+          onSuccess={handleMutationSuccess}
         />
       )}
 

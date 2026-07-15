@@ -21,6 +21,7 @@ export function ArticleCreateModal({
   const [name, setName] = useState('')
   const [priceHt, setPriceHt] = useState('')
   const [articleType, setArticleType] = useState<'food' | 'nonFood'>('food')
+  const [initialQuantity, setInitialQuantity] = useState('')
   const [expirationDate, setExpirationDate] = useState('')
   const [consumptionType, setConsumptionType] =
     useState<ConsumptionType>('takeaway')
@@ -53,25 +54,9 @@ export function ArticleCreateModal({
     event.preventDefault()
     setError(null)
 
-    if (!/^\d{13}$/.test(ean13)) {
-      setError("L'EAN doit contenir exactement 13 chiffres.")
-      return
-    }
-
     const parsedPrice = Number(priceHt)
-    if (
-      !name.trim()
-      || !/^\d+(\.\d{1,2})?$/.test(priceHt)
-      || !Number.isFinite(parsedPrice)
-    ) {
-      setError('Le nom et un prix HT positif avec deux décimales maximum sont requis.')
-      return
-    }
-
-    if (articleType === 'food' && !expirationDate) {
-      setError("La date d'expiration est requise.")
-      return
-    }
+    const hasInitialQuantity = initialQuantity.trim() !== ''
+    const parsedInitialQuantity = Number(initialQuantity)
 
     const request: CreateArticleRequest = articleType === 'food'
       ? {
@@ -79,7 +64,8 @@ export function ArticleCreateModal({
           name: name.trim(),
           priceHt: parsedPrice,
           type: 'food',
-          expirationDate,
+          initialQuantity: hasInitialQuantity ? parsedInitialQuantity : null,
+          initialExpirationDate: expirationDate || null,
           consumptionType,
         }
       : {
@@ -125,7 +111,6 @@ export function ArticleCreateModal({
                 disabled={isSubmitting}
                 id="create-ean"
                 inputMode="numeric"
-                maxLength={13}
                 onChange={(event) => setEan13(event.target.value)}
                 ref={eanInputRef}
                 required
@@ -166,7 +151,6 @@ export function ArticleCreateModal({
               className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
               disabled={isSubmitting}
               id="create-price"
-              min="0"
               onChange={(event) => setPriceHt(event.target.value)}
               required
               step="0.01"
@@ -177,22 +161,12 @@ export function ArticleCreateModal({
 
           {articleType === 'food' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Date d'expiration" htmlFor="create-expiration">
-                <input
-                  className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-                  disabled={isSubmitting}
-                  id="create-expiration"
-                  onChange={(event) => setExpirationDate(event.target.value)}
-                  required
-                  type="date"
-                  value={expirationDate}
-                />
-              </FormField>
               <FormField label="Consommation" htmlFor="create-consumption">
                 <select
                   className="w-full rounded border border-gray-300 bg-white px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                   disabled={isSubmitting}
                   id="create-consumption"
+                  name="consumptionType"
                   onChange={(event) =>
                     setConsumptionType(event.target.value as ConsumptionType)
                   }
@@ -202,6 +176,32 @@ export function ArticleCreateModal({
                   <option value="dineIn">Sur place</option>
                   <option value="both">À emporter et sur place</option>
                 </select>
+              </FormField>
+
+              <FormField label="Quantité initiale (Lot 1)" htmlFor="create-initial-quantity">
+                <input
+                  className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                  disabled={isSubmitting}
+                  id="create-initial-quantity"
+                  inputMode="numeric"
+                  name="initialQuantity"
+                  onChange={(event) => setInitialQuantity(event.target.value)}
+                  step="1"
+                  type="number"
+                  value={initialQuantity}
+                />
+              </FormField>
+
+              <FormField label="DLC initiale" htmlFor="create-expiration">
+                <input
+                  className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                  disabled={isSubmitting}
+                  id="create-expiration"
+                  name="initialExpirationDate"
+                  onChange={(event) => setExpirationDate(event.target.value)}
+                  type="date"
+                  value={expirationDate}
+                />
               </FormField>
             </div>
           ) : (

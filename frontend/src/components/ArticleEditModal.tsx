@@ -22,9 +22,6 @@ export function ArticleEditModal({
 }: ArticleEditModalProps) {
   const [name, setName] = useState(article.name)
   const [priceHt, setPriceHt] = useState(String(article.priceHt))
-  const [expirationDate, setExpirationDate] = useState(
-    article.expirationDate ?? '',
-  )
   const [consumptionType, setConsumptionType] = useState<ConsumptionType>(
     article.consumptionType ?? 'takeaway',
   )
@@ -34,7 +31,7 @@ export function ArticleEditModal({
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const isFood = article.articleType === 'FoodArticle'
+  const isFood = article.requiresExpirationDate
 
   useEffect(() => {
     nameInputRef.current?.focus()
@@ -60,27 +57,12 @@ export function ArticleEditModal({
     setError(null)
 
     const parsedPrice = Number(priceHt)
-    if (
-      !name.trim()
-      || !priceHt.trim()
-      || !Number.isFinite(parsedPrice)
-      || parsedPrice < 0
-    ) {
-      setError('Le nom et un prix HT positif ou nul sont requis.')
-      return
-    }
-
-    if (isFood && !expirationDate) {
-      setError("La date d'expiration est requise.")
-      return
-    }
 
     const request: UpdateArticleRequest = isFood
       ? {
           name: name.trim(),
           priceHt: parsedPrice,
           type: 'food',
-          expirationDate,
           consumptionType,
         }
       : {
@@ -143,7 +125,6 @@ export function ArticleEditModal({
               className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
               disabled={isSubmitting}
               id="edit-price"
-              min="0"
               onChange={(event) => setPriceHt(event.target.value)}
               required
               step="0.01"
@@ -153,40 +134,24 @@ export function ArticleEditModal({
           </div>
 
           {isFood ? (
-            <>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="edit-expiration">
-                  Date d'expiration
-                </label>
-                <input
-                  className="w-full rounded border border-gray-300 px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-                  disabled={isSubmitting}
-                  id="edit-expiration"
-                  onChange={(event) => setExpirationDate(event.target.value)}
-                  required
-                  type="date"
-                  value={expirationDate}
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="edit-consumption">
-                  Consommation
-                </label>
-                <select
-                  className="w-full rounded border border-gray-300 bg-white px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-                  disabled={isSubmitting}
-                  id="edit-consumption"
-                  onChange={(event) =>
-                    setConsumptionType(event.target.value as ConsumptionType)
-                  }
-                  value={consumptionType}
-                >
-                  <option value="takeaway">À emporter</option>
-                  <option value="dineIn">Sur place</option>
-                  <option value="both">À emporter et sur place</option>
-                </select>
-              </div>
-            </>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="edit-consumption">
+                Consommation
+              </label>
+              <select
+                className="w-full rounded border border-gray-300 bg-white px-3 py-2 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                disabled={isSubmitting}
+                id="edit-consumption"
+                onChange={(event) =>
+                  setConsumptionType(event.target.value as ConsumptionType)
+                }
+                value={consumptionType}
+              >
+                <option value="takeaway">À emporter</option>
+                <option value="dineIn">Sur place</option>
+                <option value="both">À emporter et sur place</option>
+              </select>
+            </div>
           ) : (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-gray-700" htmlFor="edit-packaging">
