@@ -16,27 +16,16 @@ public abstract class Article
             throw new DomainException("An article must have an EAN-13.");
         }
 
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new DomainException("An article name cannot be empty.");
-        }
-
-        if (priceHt < 0m)
-        {
-            throw new DomainException("An article price excluding VAT cannot be negative.");
-        }
-
         Ean13 = ean13;
-        Name = name.Trim();
-        PriceHt = priceHt;
+        UpdateCommonDetails(name, priceHt);
         _stockMovementsView = _stockMovements.AsReadOnly();
     }
 
     public Ean13 Ean13 { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; } = string.Empty;
 
-    public decimal PriceHt { get; }
+    public decimal PriceHt { get; private set; }
 
     public IReadOnlyCollection<StockMovement> StockMovements => _stockMovementsView;
 
@@ -92,7 +81,25 @@ public abstract class Article
         return currentStock;
     }
 
+    public abstract int CalculateSellableStock();
+
     public abstract decimal CalculatePriceTtc();
+
+    protected void UpdateCommonDetails(string name, decimal priceHt)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException("An article name cannot be empty.");
+        }
+
+        if (priceHt < 0m)
+        {
+            throw new DomainException("An article price excluding VAT cannot be negative.");
+        }
+
+        Name = name.Trim();
+        PriceHt = priceHt;
+    }
 
     protected decimal ApplyVat(VatRate vatRate)
     {

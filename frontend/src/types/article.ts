@@ -19,6 +19,7 @@ export interface Article {
   priceHt: number
   priceTtc: number
   currentStock: number
+  sellableStock: number
   articleType: 'FoodArticle' | 'NonFoodArticle'
   expirationDate: string | null
   consumptionType: ConsumptionType | null
@@ -71,4 +72,37 @@ export interface ProvisionStockRequest {
 
 export interface InventoryRequest {
   countedQuantity: number
+}
+
+export interface UpdateFoodArticleRequest {
+  name: string
+  priceHt: number
+  type: 'food'
+  expirationDate: string
+  consumptionType: ConsumptionType
+  packagingLevel?: null
+}
+
+export interface UpdateNonFoodArticleRequest {
+  name: string
+  priceHt: number
+  type: 'nonFood'
+  expirationDate?: null
+  consumptionType?: null
+  packagingLevel: PackagingLevel
+}
+
+export type UpdateArticleRequest =
+  | UpdateFoodArticleRequest
+  | UpdateNonFoodArticleRequest
+
+export interface ArticleSearchCriteria {
+  name?: string
+  ean?: string
+  articleType?: Article['articleType']
+}
+
+export interface BulkOperationRequest {
+  ean13: string
+  quantity: number
 }

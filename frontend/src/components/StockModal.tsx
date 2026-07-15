@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
-import { ApiError } from '../api/apiClient'
 import {
   provisionStock,
   submitInventory,
 } from '../services/articleService'
 import type { ArticleResponse } from '../types/article'
+import { getErrorMessage } from '../utils/getErrorMessage'
 
 export type StockAction = 'provision' | 'inventory'
 
@@ -14,14 +14,6 @@ interface StockModalProps {
   article: ArticleResponse
   onClose: () => void
   onSuccess: () => Promise<void>
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof ApiError || error instanceof Error) {
-    return error.message
-  }
-
-  return 'Une erreur inattendue est survenue.'
 }
 
 export function StockModal({

@@ -14,18 +14,35 @@ public sealed class FoodArticle : Article
         ConsumptionType consumptionType)
         : base(ean13, name, priceHt)
     {
+        UpdateDetails(name, priceHt, expirationDate, consumptionType);
+    }
+
+    public DateOnly ExpirationDate { get; private set; }
+
+    public ConsumptionType ConsumptionType { get; private set; }
+
+    public void UpdateDetails(
+        string name,
+        decimal priceHt,
+        DateOnly expirationDate,
+        ConsumptionType consumptionType)
+    {
         if (!Enum.IsDefined(consumptionType))
         {
             throw new DomainException("The consumption type is invalid.");
         }
 
+        UpdateCommonDetails(name, priceHt);
         ExpirationDate = expirationDate;
         ConsumptionType = consumptionType;
     }
 
-    public DateOnly ExpirationDate { get; }
+    public override int CalculateSellableStock()
+    {
+        var todayUtc = DateOnly.FromDateTime(DateTime.UtcNow);
 
-    public ConsumptionType ConsumptionType { get; }
+        return ExpirationDate < todayUtc ? 0 : CalculateCurrentStock();
+    }
 
     public override decimal CalculatePriceTtc()
     {

@@ -10,4 +10,8 @@ public interface IArticleRepository
     Task<IReadOnlyCollection<Article>> GetAllAsync();
 
     Task SaveAsync(Article article);
+
+    Task SaveAllAsync(IReadOnlyCollection<Article> articles);
+
+    Task DeleteAsync(Article article);
 }

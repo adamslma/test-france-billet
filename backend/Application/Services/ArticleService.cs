@@ -2,6 +2,7 @@ using StockManagement.Application.Dtos;
 using StockManagement.Application.Exceptions;
 using StockManagement.Application.Ports;
 using StockManagement.Domain.Entities;
+using StockManagement.Domain.Exceptions;
 using StockManagement.Domain.ValueObjects;
 
 namespace StockManagement.Application.Services;
@@ -53,6 +54,55 @@ public sealed class ArticleService
         return ToResponseDto(article);
     }
 
+    public async Task<ArticleResponseDto> UpdateFoodArticleAsync(UpdateFoodArticleDto request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
+        if (article is not FoodArticle foodArticle)
+        {
+            throw new DomainException("A non-food article cannot be updated as a food article.");
+        }
+
+        foodArticle.UpdateDetails(
+            request.Name,
+            request.PriceHt,
+            request.ExpirationDate,
+            request.ConsumptionType);
+
+        await _articleRepository.SaveAsync(foodArticle);
+
+        return ToResponseDto(foodArticle);
+    }
+
+    public async Task<ArticleResponseDto> UpdateNonFoodArticleAsync(
+        UpdateNonFoodArticleDto request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
+        if (article is not NonFoodArticle nonFoodArticle)
+        {
+            throw new DomainException("A food article cannot be updated as a non-food article.");
+        }
+
+        nonFoodArticle.UpdateDetails(
+            request.Name,
+            request.PriceHt,
+            request.PackagingLevel);
+
+        await _articleRepository.SaveAsync(nonFoodArticle);
+
+        return ToResponseDto(nonFoodArticle);
+    }
+
+    public async Task DeleteArticleAsync(string ean13)
+    {
+        var article = await GetRequiredArticleAsync(new Ean13(ean13));
+
+        await _articleRepository.DeleteAsync(article);
+    }
+
     public async Task<ArticleResponseDto> ProvisionStockAsync(ProvisionStockDto request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -77,6 +127,26 @@ public sealed class ArticleService
         return ToResponseDto(article);
     }
 
+    public async Task<IReadOnlyCollection<ArticleResponseDto>> BulkProvisionAsync(
+        IReadOnlyCollection<BulkOperationDto> operations)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+
+        return await ApplyBulkOperationAsync(
+            operations,
+            static (article, quantity) => article.AddProvisioning(quantity));
+    }
+
+    public async Task<IReadOnlyCollection<ArticleResponseDto>> BulkInventoryAsync(
+        IReadOnlyCollection<BulkOperationDto> operations)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+
+        return await ApplyBulkOperationAsync(
+            operations,
+            static (article, quantity) => article.PerformInventory(quantity));
+    }
+
     public async Task<ArticleResponseDto> GetArticleByEanAsync(string ean13)
     {
         var article = await GetRequiredArticleAsync(new Ean13(ean13));
@@ -89,6 +159,59 @@ public sealed class ArticleService
         var articles = await _articleRepository.GetAllAsync();
 
         return articles.Select(ToResponseDto).ToArray();
+    }
+
+    public async Task<IReadOnlyCollection<ArticleResponseDto>> SearchArticlesAsync(
+        string? name,
+        string? ean,
+        string? articleType)
+    {
+        var articles = await _articleRepository.GetAllAsync();
+
+        return articles
+            .Where(article => Matches(article.Name, name))
+            .Where(article => Matches(article.Ean13.Value, ean))
+            .Where(article =>
+                string.IsNullOrWhiteSpace(articleType)
+                || string.Equals(
+                    article.GetType().Name,
+                    articleType.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+            .Select(ToResponseDto)
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyCollection<StockMovementResponseDto>> GetHistoryAsync(
+        string ean13)
+    {
+        var article = await GetRequiredArticleAsync(new Ean13(ean13));
+
+        return article.StockMovements
+            .OrderByDescending(movement => movement.OccurredAt)
+            .Select(movement => new StockMovementResponseDto(
+                movement.Type,
+                movement.Quantity,
+                movement.OccurredAt))
+            .ToArray();
+    }
+
+    private async Task<IReadOnlyCollection<ArticleResponseDto>> ApplyBulkOperationAsync(
+        IReadOnlyCollection<BulkOperationDto> operations,
+        Action<Article, int> applyOperation)
+    {
+        var changedArticles = new List<Article>(operations.Count);
+
+        foreach (var operation in operations)
+        {
+            var article = await GetRequiredArticleAsync(new Ean13(operation.Ean13));
+            applyOperation(article, operation.Quantity);
+            changedArticles.Add(article);
+        }
+
+        await _articleRepository.SaveAllAsync(
+            changedArticles.DistinctBy(article => article.Ean13).ToArray());
+
+        return changedArticles.Select(ToResponseDto).ToArray();
     }
 
     private async Task EnsureArticleDoesNotExistAsync(Ean13 ean)
@@ -105,6 +228,12 @@ public sealed class ArticleService
             ?? throw new ArticleNotFoundException(ean);
     }
 
+    private static bool Matches(string value, string? criterion)
+    {
+        return string.IsNullOrWhiteSpace(criterion)
+            || value.Contains(criterion.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static ArticleResponseDto ToResponseDto(Article article)
     {
         return article switch
@@ -115,6 +244,7 @@ public sealed class ArticleService
                 foodArticle.PriceHt,
                 foodArticle.CalculatePriceTtc(),
                 foodArticle.CalculateCurrentStock(),
+                foodArticle.CalculateSellableStock(),
                 nameof(FoodArticle),
                 foodArticle.ExpirationDate,
                 foodArticle.ConsumptionType,
@@ -126,6 +256,7 @@ public sealed class ArticleService
                 nonFoodArticle.PriceHt,
                 nonFoodArticle.CalculatePriceTtc(),
                 nonFoodArticle.CalculateCurrentStock(),
+                nonFoodArticle.CalculateSellableStock(),
                 nameof(NonFoodArticle),
                 null,
                 null,

@@ -35,21 +35,52 @@ public sealed class ArticleRepository : IArticleRepository
     {
         ArgumentNullException.ThrowIfNull(article);
 
-        if (_dbContext.Entry(article).State == EntityState.Detached)
-        {
-            var exists = await _dbContext.Articles
-                .AnyAsync(existingArticle => existingArticle.Ean13 == article.Ean13);
+        await TrackAsync(article);
+        await _dbContext.SaveChangesAsync();
+    }
 
-            if (exists)
-            {
-                _dbContext.Articles.Update(article);
-            }
-            else
-            {
-                await _dbContext.Articles.AddAsync(article);
-            }
+    public async Task SaveAllAsync(IReadOnlyCollection<Article> articles)
+    {
+        ArgumentNullException.ThrowIfNull(articles);
+
+        foreach (var article in articles)
+        {
+            await TrackAsync(article);
         }
 
         await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task DeleteAsync(Article article)
+    {
+        ArgumentNullException.ThrowIfNull(article);
+
+        if (_dbContext.Entry(article).State == EntityState.Detached)
+        {
+            _dbContext.Articles.Attach(article);
+        }
+
+        _dbContext.Articles.Remove(article);
+        await _dbContext.SaveChangesAsync();
+    }
+
+    private async Task TrackAsync(Article article)
+    {
+        if (_dbContext.Entry(article).State != EntityState.Detached)
+        {
+            return;
+        }
+
+        var exists = await _dbContext.Articles
+            .AnyAsync(existingArticle => existingArticle.Ean13 == article.Ean13);
+
+        if (exists)
+        {
+            _dbContext.Articles.Update(article);
+        }
+        else
+        {
+            await _dbContext.Articles.AddAsync(article);
+        }
     }
 }

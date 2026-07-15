@@ -8,6 +8,7 @@ public sealed record ArticleResponseDto(
     decimal PriceHt,
     decimal PriceTtc,
     int CurrentStock,
+    int SellableStock,
     string ArticleType,
     DateOnly? ExpirationDate,
     ConsumptionType? ConsumptionType,
