@@ -1,4 +1,4 @@
-export type ConsumptionType = 'takeaway' | 'dineIn'
+export type ConsumptionType = 'takeaway' | 'dineIn' | 'both'
 
 export type PackagingLevel = 'new' | 'refurbished' | 'unsalable'
 
@@ -72,6 +72,10 @@ export interface ProvisionStockRequest {
 
 export interface InventoryRequest {
   countedQuantity: number
+}
+
+export interface SaleStockRequest {
+  quantity: number
 }
 
 export interface UpdateFoodArticleRequest {

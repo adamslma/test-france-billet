@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import {
   provisionStock,
+  recordSale,
   submitInventory,
 } from '../services/articleService'
 import type { ArticleResponse } from '../types/article'
 import { getErrorMessage } from '../utils/getErrorMessage'
 
-export type StockAction = 'provision' | 'inventory'
+export type StockAction = 'provision' | 'inventory' | 'sale'
 
 interface StockModalProps {
   action: StockAction
@@ -27,7 +28,12 @@ export function StockModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const isProvisioning = action === 'provision'
-  const title = isProvisioning ? 'Approvisionner le stock' : "Faire l'inventaire"
+  const isInventory = action === 'inventory'
+  const title = isProvisioning
+    ? 'Approvisionner le stock'
+    : isInventory
+      ? "Faire l'inventaire"
+      : 'Enregistrer une vente'
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -60,13 +66,13 @@ export function StockModal({
     const parsedQuantity = Number(quantity)
     const isInvalid =
       !Number.isSafeInteger(parsedQuantity) ||
-      (isProvisioning ? parsedQuantity <= 0 : parsedQuantity < 0)
+      (isInventory ? parsedQuantity < 0 : parsedQuantity <= 0)
 
     if (isInvalid) {
       setError(
-        isProvisioning
-          ? 'La quantité doit être supérieure à zéro.'
-          : 'Le stock compté ne peut pas être négatif.',
+        isInventory
+          ? 'Le stock compté ne peut pas être négatif.'
+          : 'La quantité doit être supérieure à zéro.',
       )
       return
     }
@@ -76,10 +82,12 @@ export function StockModal({
     try {
       if (isProvisioning) {
         await provisionStock(article.ean13, { quantity: parsedQuantity })
-      } else {
+      } else if (isInventory) {
         await submitInventory(article.ean13, {
           countedQuantity: parsedQuantity,
         })
+      } else {
+        await recordSale(article.ean13, { quantity: parsedQuantity })
       }
 
       await onSuccess()
@@ -122,7 +130,11 @@ export function StockModal({
             className="mb-2 block text-sm font-medium text-gray-800"
             htmlFor="stock-quantity"
           >
-            {isProvisioning ? 'Quantité à ajouter' : 'Quantité comptée'}
+            {isProvisioning
+              ? 'Quantité à ajouter'
+              : isInventory
+                ? 'Quantité comptée'
+                : 'Quantité vendue'}
           </label>
           <input
             aria-describedby={error ? 'stock-modal-error' : undefined}
@@ -130,7 +142,8 @@ export function StockModal({
             disabled={isSubmitting}
             id="stock-quantity"
             inputMode="numeric"
-            min={isProvisioning ? 1 : 0}
+            max={action === 'sale' ? article.sellableStock : undefined}
+            min={isInventory ? 0 : 1}
             name="quantity"
             onChange={(event) => {
               setQuantity(event.target.value)

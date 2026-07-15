@@ -50,6 +50,7 @@ public sealed class FoodArticle : Article
         {
             ConsumptionType.Takeaway => VatRate.Reduced,
             ConsumptionType.DineIn => VatRate.Intermediate,
+            ConsumptionType.Both => VatRate.Intermediate,
             _ => throw new DomainException("The consumption type is invalid.")
         };
 

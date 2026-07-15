@@ -183,6 +183,7 @@ export function ArticleEditModal({
                 >
                   <option value="takeaway">À emporter</option>
                   <option value="dineIn">Sur place</option>
+                  <option value="both">À emporter et sur place</option>
                 </select>
               </div>
             </>

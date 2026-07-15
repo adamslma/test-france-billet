@@ -47,9 +47,9 @@ public abstract class Article
     {
         EnsureStrictlyPositive(quantity, "A sale quantity must be greater than zero.");
 
-        if (quantity > CalculateCurrentStock())
+        if (quantity > CalculateSellableStock())
         {
-            throw new DomainException("A sale cannot result in negative stock.");
+            throw new DomainException("A sale cannot exceed the sellable stock.");
         }
 
         AddMovement(MovementType.Sale, quantity);

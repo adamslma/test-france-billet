@@ -160,6 +160,20 @@ public sealed class ArticlesController : ControllerBase
         return Ok(article);
     }
 
+    [HttpPost("{ean}/sale")]
+    [ProducesResponseType(typeof(ArticleResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ArticleResponseDto>> Sale(
+        string ean,
+        [FromBody] SaleStockRequest request)
+    {
+        var article = await _articleService.RecordSaleAsync(
+            new SaleStockDto(ean, request.Quantity));
+
+        return Ok(article);
+    }
+
     [HttpGet("{ean}/history")]
     [ProducesResponseType(
         typeof(IReadOnlyCollection<StockMovementResponseDto>),

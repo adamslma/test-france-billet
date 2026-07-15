@@ -75,6 +75,18 @@ public sealed class ArticleService
         return ToResponseDto(article);
     }
 
+    public async Task<ArticleResponseDto> RecordSaleAsync(SaleStockDto request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
+        article.RecordSale(request.Quantity);
+
+        await _articleRepository.SaveAsync(article);
+
+        return ToResponseDto(article);
+    }
+
     public async Task<IReadOnlyCollection<ArticleResponseDto>> BulkProvisionAsync(
         IReadOnlyCollection<BulkOperationDto> operations)
     {

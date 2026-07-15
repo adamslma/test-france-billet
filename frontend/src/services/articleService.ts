@@ -6,6 +6,7 @@ import type {
   CreateArticleRequest,
   InventoryRequest,
   ProvisionStockRequest,
+  SaleStockRequest,
   StockMovement,
   UpdateArticleRequest,
 } from '../types/article'
@@ -83,6 +84,19 @@ export function submitInventory(
 ): Promise<ArticleResponse> {
   return apiClient<ArticleResponse>(
     `${ARTICLES_PATH}/${encodeURIComponent(ean13)}/inventory`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+    },
+  )
+}
+
+export function recordSale(
+  ean13: string,
+  request: SaleStockRequest,
+): Promise<ArticleResponse> {
+  return apiClient<ArticleResponse>(
+    `${ARTICLES_PATH}/${encodeURIComponent(ean13)}/sale`,
     {
       method: 'POST',
       body: JSON.stringify(request),

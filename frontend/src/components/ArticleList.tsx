@@ -2,8 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { getArticles, searchArticles } from '../services/articleService'
 import type { ArticleResponse, ArticleSearchCriteria } from '../types/article'
 import { getErrorMessage } from '../utils/getErrorMessage'
+import { ArticleCreateModal } from './ArticleCreateModal'
 import { ArticleEditModal } from './ArticleEditModal'
 import { ArticleSearchBar } from './ArticleSearchBar'
+import {
+  BulkStockModal,
+  type BulkStockAction,
+} from './BulkStockModal'
 import { DeleteArticleModal } from './DeleteArticleModal'
 import { HistoryModal } from './HistoryModal'
 import { StockModal, type StockAction } from './StockModal'
@@ -34,6 +39,8 @@ export function ArticleList() {
   const [editingArticle, setEditingArticle] = useState<ArticleResponse | null>(null)
   const [historyArticle, setHistoryArticle] = useState<ArticleResponse | null>(null)
   const [deletingArticle, setDeletingArticle] = useState<ArticleResponse | null>(null)
+  const [isCreating, setIsCreating] = useState(false)
+  const [bulkAction, setBulkAction] = useState<BulkStockAction | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,18 +91,47 @@ export function ArticleList() {
     setSelectedStockAction(null)
     setEditingArticle(null)
     setDeletingArticle(null)
+    setIsCreating(false)
+    setBulkAction(null)
     await loadArticles(activeCriteria)
   }
 
   return (
     <section aria-labelledby="articles-heading">
-      <div className="mb-5">
-        <h2 id="articles-heading" className="text-lg font-semibold text-gray-950">
-          Articles
-        </h2>
-        <p className="mt-1 text-sm text-gray-600">
-          Consultez les stocks et enregistrez les mouvements.
-        </p>
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 id="articles-heading" className="text-lg font-semibold text-gray-950">
+            Articles
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Consultez les stocks et enregistrez les mouvements.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60"
+            disabled={articles.length === 0 || isLoading}
+            onClick={() => setBulkAction('provision')}
+            type="button"
+          >
+            Approvisionnement en masse
+          </button>
+          <button
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60"
+            disabled={articles.length === 0 || isLoading}
+            onClick={() => setBulkAction('inventory')}
+            type="button"
+          >
+            Inventaire en masse
+          </button>
+          <button
+            className="rounded bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800"
+            onClick={() => setIsCreating(true)}
+            type="button"
+          >
+            Ajouter un article
+          </button>
+        </div>
       </div>
 
       <ArticleSearchBar isSearching={isLoading} onSearch={handleSearch} />
@@ -123,6 +159,7 @@ export function ArticleList() {
               <tr>
                 <th className="px-4 py-3" scope="col">EAN</th>
                 <th className="px-4 py-3" scope="col">Nom</th>
+                <th className="px-4 py-3 text-right" scope="col">Prix HT</th>
                 <th className="px-4 py-3 text-right" scope="col">Prix TTC</th>
                 <th className="px-4 py-3 text-right" scope="col">Stock actuel</th>
                 <th className="px-4 py-3 text-right" scope="col">Stock vendable</th>
@@ -132,13 +169,13 @@ export function ArticleList() {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-gray-500" colSpan={6}>
+                  <td className="px-4 py-10 text-center text-gray-500" colSpan={7}>
                     Chargement des articles...
                   </td>
                 </tr>
               ) : articles.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-10 text-center text-gray-500" colSpan={6}>
+                  <td className="px-4 py-10 text-center text-gray-500" colSpan={7}>
                     Aucun article ne correspond aux critères.
                   </td>
                 </tr>
@@ -150,6 +187,9 @@ export function ArticleList() {
                     </td>
                     <td className="px-4 py-4 font-medium text-gray-950">
                       {article.name}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-right text-gray-700">
+                      {currencyFormatter.format(article.priceHt)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-right text-gray-700">
                       {currencyFormatter.format(article.priceTtc)}
@@ -173,6 +213,16 @@ export function ArticleList() {
                           type="button"
                         >
                           Approvisionner
+                        </button>
+                        <button
+                          className="rounded border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          disabled={article.sellableStock === 0}
+                          onClick={() =>
+                            setSelectedStockAction({ article, action: 'sale' })
+                          }
+                          type="button"
+                        >
+                          Enregistrer une vente
                         </button>
                         <button
                           className="rounded border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
@@ -219,6 +269,22 @@ export function ArticleList() {
           action={selectedStockAction.action}
           article={selectedStockAction.article}
           onClose={() => setSelectedStockAction(null)}
+          onSuccess={handleMutationSuccess}
+        />
+      )}
+
+      {isCreating && (
+        <ArticleCreateModal
+          onClose={() => setIsCreating(false)}
+          onSuccess={handleMutationSuccess}
+        />
+      )}
+
+      {bulkAction && (
+        <BulkStockModal
+          action={bulkAction}
+          articles={articles}
+          onClose={() => setBulkAction(null)}
           onSuccess={handleMutationSuccess}
         />
       )}
