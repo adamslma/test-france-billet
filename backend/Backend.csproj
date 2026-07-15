@@ -15,9 +15,11 @@
     <Compile Remove="Application\**\*.cs" />
     <Compile Remove="Domain\**\*.cs" />
     <Compile Remove="Infrastructure\**\*.cs" />
+    <Compile Remove="tests\**\*.cs" />
     <Content Remove="Application\**\*" />
     <Content Remove="Domain\**\*" />
     <Content Remove="Infrastructure\**\*" />
+    <Content Remove="tests\**\*" />
     <ProjectReference Include="Application\Application.csproj" />
     <ProjectReference Include="Infrastructure\Infrastructure.csproj" />
   </ItemGroup>
