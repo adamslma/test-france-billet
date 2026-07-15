@@ -1,0 +1,3 @@
+namespace StockManagement.Api.Contracts;
+
+public sealed record InventoryRequest(int CountedQuantity);
