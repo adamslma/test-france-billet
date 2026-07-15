@@ -36,3 +36,7 @@ C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\obj\Debug\net8.
 C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\obj\Debug\net8.0\Backend.genruntimeconfig.cache
 C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\obj\Debug\net8.0\ref\Backend.dll
 C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\bin\Debug\net8.0\Domain\bin\Debug\net8.0\Domain.deps.json
+C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\bin\Debug\net8.0\Application\obj\Application.csproj.nuget.dgspec.json
+C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\bin\Debug\net8.0\Application\obj\project.assets.json
+C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\bin\Debug\net8.0\Application.dll
+C:\Users\Adam\Documents\Projets\Perso\test-france-billet\backend\bin\Debug\net8.0\Application.pdb

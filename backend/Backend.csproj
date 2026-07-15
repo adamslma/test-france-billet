@@ -12,7 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Application\**\*.cs" />
     <Compile Remove="Domain\**\*.cs" />
+    <ProjectReference Include="Application\Application.csproj" />
     <ProjectReference Include="Domain\Domain.csproj" />
   </ItemGroup>
 
