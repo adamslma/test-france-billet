@@ -1,5 +1,3 @@
-using StockManagement.Domain.Enums;
-
 namespace StockManagement.Application.Dtos;
 
 public sealed record ArticleResponseDto(
@@ -9,7 +7,10 @@ public sealed record ArticleResponseDto(
     decimal PriceTtc,
     int CurrentStock,
     int SellableStock,
+    bool CanBeSold,
+    int MaximumSaleQuantity,
+    bool RequiresExpirationDate,
     string ArticleType,
-    DateOnly? ExpirationDate,
-    ConsumptionType? ConsumptionType,
-    PackagingLevel? PackagingLevel);
+    IReadOnlyCollection<FoodBatchResponseDto>? Batches,
+    ConsumptionTypeDto? ConsumptionType,
+    PackagingLevelDto? PackagingLevel);

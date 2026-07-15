@@ -1,5 +1,4 @@
 using StockManagement.Application.Dtos;
-using StockManagement.Domain.Enums;
 
 namespace StockManagement.Api.Contracts;
 
@@ -8,6 +7,7 @@ public sealed record CreateArticleRequest(
     string Name,
     decimal PriceHt,
     ArticleKind? Type,
-    DateOnly? ExpirationDate,
-    ConsumptionType? ConsumptionType,
-    PackagingLevel? PackagingLevel);
+    int? InitialQuantity,
+    DateTime? InitialExpirationDate,
+    ConsumptionTypeDto? ConsumptionType,
+    PackagingLevelDto? PackagingLevel);

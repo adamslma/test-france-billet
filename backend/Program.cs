@@ -31,7 +31,7 @@ builder.Services.AddDbContext<StockManagementDbContext>(options =>
     options.UseSqlite(connectionString));
 
 builder.Services.AddScoped<IArticleRepository, ArticleRepository>();
-builder.Services.AddScoped<ArticleService>();
+builder.Services.AddScoped<IArticleService, ArticleService>();
 
 builder.Services.AddCors(options =>
 {
@@ -49,7 +49,7 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<StockManagementDbContext>();
-    await dbContext.Database.EnsureCreatedAsync();
+    await StockManagementDatabaseInitializer.InitializeAsync(dbContext);
 }
 
 if (app.Environment.IsDevelopment())

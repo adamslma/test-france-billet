@@ -1,5 +1,3 @@
-using StockManagement.Domain.Enums;
-
 namespace StockManagement.Application.Dtos;
 
 public sealed record CreateArticleDto(
@@ -7,6 +5,7 @@ public sealed record CreateArticleDto(
     string Name,
     decimal PriceHt,
     ArticleKind? Type,
-    DateOnly? ExpirationDate,
-    ConsumptionType? ConsumptionType,
-    PackagingLevel? PackagingLevel);
+    int? InitialQuantity,
+    DateTime? InitialExpirationDate,
+    ConsumptionTypeDto? ConsumptionType,
+    PackagingLevelDto? PackagingLevel);

@@ -2,12 +2,13 @@ using StockManagement.Application.Dtos;
 using StockManagement.Application.Exceptions;
 using StockManagement.Application.Ports;
 using StockManagement.Domain.Entities;
-using StockManagement.Domain.Exceptions;
+using StockManagement.Domain.Enums;
+using StockManagement.Domain.Factories;
 using StockManagement.Domain.ValueObjects;
 
 namespace StockManagement.Application.Services;
 
-public sealed class ArticleService
+public sealed class ArticleService : IArticleService
 {
     private readonly IArticleRepository _articleRepository;
 
@@ -23,7 +24,15 @@ public sealed class ArticleService
 
         var ean = new Ean13(request.Ean13);
         var priceHt = new Money(request.PriceHt);
-        var article = CreateArticle(ean, priceHt, request);
+        var article = ArticleFactory.Create(
+            ToDomain(request.Type),
+            ean,
+            request.Name,
+            priceHt,
+            request.InitialQuantity,
+            ToDomainExpirationDate(request.InitialExpirationDate),
+            ToDomain(request.ConsumptionType),
+            ToDomain(request.PackagingLevel));
 
         await EnsureArticleDoesNotExistAsync(ean);
         await _articleRepository.SaveAsync(article);
@@ -37,7 +46,12 @@ public sealed class ArticleService
 
         var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
         var priceHt = new Money(request.PriceHt);
-        UpdateArticleDetails(article, priceHt, request);
+        article.UpdateDetails(
+            request.Name,
+            priceHt,
+            ToDomain(request.Type),
+            ToDomain(request.ConsumptionType),
+            ToDomain(request.PackagingLevel));
 
         await _articleRepository.SaveAsync(article);
 
@@ -56,7 +70,9 @@ public sealed class ArticleService
         ArgumentNullException.ThrowIfNull(request);
 
         var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
-        article.AddProvisioning(request.Quantity);
+        article.Provision(
+            request.Quantity,
+            ToDomainExpirationDate(request.ExpirationDate));
 
         await _articleRepository.SaveAsync(article);
 
@@ -68,7 +84,9 @@ public sealed class ArticleService
         ArgumentNullException.ThrowIfNull(request);
 
         var article = await GetRequiredArticleAsync(new Ean13(request.Ean13));
-        article.PerformInventory(request.CountedQuantity);
+        article.PerformInventory(
+            request.CountedQuantity,
+            ToDomain(request.CountedBatches));
 
         await _articleRepository.SaveAsync(article);
 
@@ -87,6 +105,24 @@ public sealed class ArticleService
         return ToResponseDto(article);
     }
 
+    public async Task<ArticleResponseDto> UpdateBatchDlcAsync(
+        string ean13,
+        Guid batchId,
+        UpdateBatchDlcDto request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var article = await GetRequiredArticleAsync(new Ean13(ean13));
+
+        article.UpdateBatchExpirationDate(
+            batchId,
+            new ExpirationDate(request.NewExpirationDate));
+
+        await _articleRepository.SaveAsync(article);
+
+        return ToResponseDto(article);
+    }
+
     public async Task<IReadOnlyCollection<ArticleResponseDto>> BulkProvisionAsync(
         IReadOnlyCollection<BulkOperationDto> operations)
     {
@@ -94,7 +130,9 @@ public sealed class ArticleService
 
         return await ApplyBulkOperationAsync(
             operations,
-            static (article, quantity) => article.AddProvisioning(quantity));
+            static (article, operation) => article.Provision(
+                operation.Quantity,
+                ToDomainExpirationDate(operation.ExpirationDate)));
     }
 
     public async Task<IReadOnlyCollection<ArticleResponseDto>> BulkInventoryAsync(
@@ -104,7 +142,9 @@ public sealed class ArticleService
 
         return await ApplyBulkOperationAsync(
             operations,
-            static (article, quantity) => article.PerformInventory(quantity));
+            static (article, operation) => article.PerformInventory(
+                operation.Quantity,
+                ToDomain(operation.CountedBatches)));
     }
 
     public async Task<ArticleResponseDto> GetArticleByEanAsync(string ean13)
@@ -149,7 +189,7 @@ public sealed class ArticleService
         return article.StockMovements
             .OrderByDescending(movement => movement.OccurredAt)
             .Select(movement => new StockMovementResponseDto(
-                movement.Type,
+                (MovementTypeDto)(int)movement.Type,
                 movement.Quantity,
                 movement.OccurredAt))
             .ToArray();
@@ -157,14 +197,14 @@ public sealed class ArticleService
 
     private async Task<IReadOnlyCollection<ArticleResponseDto>> ApplyBulkOperationAsync(
         IReadOnlyCollection<BulkOperationDto> operations,
-        Action<Article, int> applyOperation)
+        Action<Article, BulkOperationDto> applyOperation)
     {
         var changedArticles = new List<Article>(operations.Count);
 
         foreach (var operation in operations)
         {
             var article = await GetRequiredArticleAsync(new Ean13(operation.Ean13));
-            applyOperation(article, operation.Quantity);
+            applyOperation(article, operation);
             changedArticles.Add(article);
         }
 
@@ -172,96 +212,6 @@ public sealed class ArticleService
             changedArticles.DistinctBy(article => article.Ean13).ToArray());
 
         return changedArticles.Select(ToResponseDto).ToArray();
-    }
-
-    private static Article CreateArticle(
-        Ean13 ean,
-        Money priceHt,
-        CreateArticleDto request)
-    {
-        return request switch
-        {
-            {
-                Type: ArticleKind.Food,
-                ExpirationDate: { } expirationDate,
-                ConsumptionType: { } consumptionType
-            } => new FoodArticle(
-                ean,
-                request.Name,
-                priceHt,
-                expirationDate,
-                consumptionType),
-
-            {
-                Type: ArticleKind.NonFood,
-                PackagingLevel: { } packagingLevel
-            } => new NonFoodArticle(
-                ean,
-                request.Name,
-                priceHt,
-                packagingLevel),
-
-            { Type: ArticleKind.Food } => throw new DomainException(
-                "A food article requires expirationDate and consumptionType."),
-
-            { Type: ArticleKind.NonFood } => throw new DomainException(
-                "A non-food article requires packagingLevel."),
-
-            _ => throw new DomainException("The article type is not supported.")
-        };
-    }
-
-    private static void UpdateArticleDetails(
-        Article article,
-        Money priceHt,
-        UpdateArticleDto request)
-    {
-        switch (request)
-        {
-            case
-            {
-                Type: ArticleKind.Food,
-                ExpirationDate: { } expirationDate,
-                ConsumptionType: { } consumptionType
-            } when article is FoodArticle foodArticle:
-                foodArticle.UpdateDetails(
-                    request.Name,
-                    priceHt,
-                    expirationDate,
-                    consumptionType);
-                return;
-
-            case
-            {
-                Type: ArticleKind.NonFood,
-                PackagingLevel: { } packagingLevel
-            } when article is NonFoodArticle nonFoodArticle:
-                nonFoodArticle.UpdateDetails(
-                    request.Name,
-                    priceHt,
-                    packagingLevel);
-                return;
-
-            case { Type: ArticleKind.Food, ExpirationDate: null }:
-            case { Type: ArticleKind.Food, ConsumptionType: null }:
-                throw new DomainException(
-                    "A food article requires expirationDate and consumptionType.");
-
-            case { Type: ArticleKind.NonFood, PackagingLevel: null }:
-                throw new DomainException(
-                    "A non-food article requires packagingLevel.");
-
-            case { Type: ArticleKind.Food }:
-                throw new DomainException(
-                    "A non-food article cannot be updated as a food article.");
-
-            case { Type: ArticleKind.NonFood }:
-                throw new DomainException(
-                    "A food article cannot be updated as a non-food article.");
-
-            default:
-                throw new DomainException("The article type is not supported.");
-        }
     }
 
     private async Task EnsureArticleDoesNotExistAsync(Ean13 ean)
@@ -286,6 +236,8 @@ public sealed class ArticleService
 
     private static ArticleResponseDto ToResponseDto(Article article)
     {
+        var currentDate = DateTime.UtcNow;
+
         return article switch
         {
             FoodArticle foodArticle => new ArticleResponseDto(
@@ -295,9 +247,19 @@ public sealed class ArticleService
                 foodArticle.CalculatePriceTtc().Amount,
                 foodArticle.CalculateCurrentStock(),
                 foodArticle.CalculateSellableStock(),
+                foodArticle.CanBeSold,
+                foodArticle.MaximumSaleQuantity,
+                foodArticle.RequiresExpirationDate,
                 nameof(FoodArticle),
-                foodArticle.ExpirationDate,
-                foodArticle.ConsumptionType,
+                foodArticle.Batches
+                    .OrderBy(batch => batch.ExpirationDate.Value)
+                    .Select(batch => new FoodBatchResponseDto(
+                        batch.Id,
+                        batch.RemainingQuantity,
+                        batch.ExpirationDate.Value,
+                        batch.IsExpired(currentDate)))
+                    .ToArray(),
+                ToDto(foodArticle.ConsumptionType),
                 null),
 
             NonFoodArticle nonFoodArticle => new ArticleResponseDto(
@@ -307,13 +269,44 @@ public sealed class ArticleService
                 nonFoodArticle.CalculatePriceTtc().Amount,
                 nonFoodArticle.CalculateCurrentStock(),
                 nonFoodArticle.CalculateSellableStock(),
+                nonFoodArticle.CanBeSold,
+                nonFoodArticle.MaximumSaleQuantity,
+                nonFoodArticle.RequiresExpirationDate,
                 nameof(NonFoodArticle),
                 null,
                 null,
-                nonFoodArticle.PackagingLevel),
+                ToDto(nonFoodArticle.PackagingLevel)),
 
             _ => throw new InvalidOperationException(
                 $"Article type '{article.GetType().Name}' is not supported.")
         };
     }
+
+    private static ArticleType? ToDomain(ArticleKind? type) =>
+        type.HasValue ? (ArticleType)(int)type.Value : null;
+
+    private static ConsumptionType? ToDomain(ConsumptionTypeDto? consumptionType) =>
+        consumptionType.HasValue
+            ? (ConsumptionType)(int)consumptionType.Value
+            : null;
+
+    private static PackagingLevel? ToDomain(PackagingLevelDto? packagingLevel) =>
+        packagingLevel.HasValue
+            ? (PackagingLevel)(int)packagingLevel.Value
+            : null;
+
+    private static ExpirationDate? ToDomainExpirationDate(DateTime? expirationDate) =>
+        expirationDate.HasValue ? new ExpirationDate(expirationDate.Value) : null;
+
+    private static IReadOnlyCollection<BatchInventoryCount>? ToDomain(
+        IReadOnlyCollection<BatchInventoryCountDto>? countedBatches) =>
+        countedBatches?.Select(count => new BatchInventoryCount(
+            count.BatchId,
+            count.CountedQuantity)).ToArray();
+
+    private static ConsumptionTypeDto ToDto(ConsumptionType consumptionType) =>
+        (ConsumptionTypeDto)(int)consumptionType;
+
+    private static PackagingLevelDto ToDto(PackagingLevel packagingLevel) =>
+        (PackagingLevelDto)(int)packagingLevel;
 }

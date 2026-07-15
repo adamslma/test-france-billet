@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Api.Contracts;
 using StockManagement.Application.Dtos;
-using StockManagement.Application.Services;
+using StockManagement.Application.Ports;
 
 namespace StockManagement.Api.Controllers;
 
@@ -10,9 +10,9 @@ namespace StockManagement.Api.Controllers;
 [Produces("application/json")]
 public sealed class ArticlesController : ControllerBase
 {
-    private readonly ArticleService _articleService;
+    private readonly IArticleService _articleService;
 
-    public ArticlesController(ArticleService articleService)
+    public ArticlesController(IArticleService articleService)
     {
         _articleService = articleService
             ?? throw new ArgumentNullException(nameof(articleService));
@@ -59,13 +59,14 @@ public sealed class ArticlesController : ControllerBase
     {
         var article = await _articleService.AddArticleAsync(
             new CreateArticleDto(
-                request.Ean13,
-                request.Name,
-                request.PriceHt,
-                request.Type,
-                request.ExpirationDate,
-                request.ConsumptionType,
-                request.PackagingLevel));
+                Ean13: request.Ean13,
+                Name: request.Name,
+                PriceHt: request.PriceHt,
+                Type: request.Type,
+                InitialQuantity: request.InitialQuantity,
+                InitialExpirationDate: request.InitialExpirationDate,
+                ConsumptionType: request.ConsumptionType,
+                PackagingLevel: request.PackagingLevel));
 
         return StatusCode(StatusCodes.Status201Created, article);
     }
@@ -84,7 +85,6 @@ public sealed class ArticlesController : ControllerBase
                 request.Name,
                 request.PriceHt,
                 request.Type,
-                request.ExpirationDate,
                 request.ConsumptionType,
                 request.PackagingLevel));
 
@@ -111,7 +111,11 @@ public sealed class ArticlesController : ControllerBase
     {
         var articles = await _articleService.BulkProvisionAsync(
             requests
-                .Select(request => new BulkOperationDto(request.Ean13, request.Quantity))
+                .Select(request => new BulkOperationDto(
+                    request.Ean13,
+                    request.Quantity,
+                    request.ExpirationDate,
+                    request.CountedBatches))
                 .ToArray());
 
         return Ok(articles);
@@ -126,7 +130,11 @@ public sealed class ArticlesController : ControllerBase
     {
         var articles = await _articleService.BulkInventoryAsync(
             requests
-                .Select(request => new BulkOperationDto(request.Ean13, request.Quantity))
+                .Select(request => new BulkOperationDto(
+                    request.Ean13,
+                    request.Quantity,
+                    request.ExpirationDate,
+                    request.CountedBatches))
                 .ToArray());
 
         return Ok(articles);
@@ -141,7 +149,7 @@ public sealed class ArticlesController : ControllerBase
         [FromBody] ProvisionStockRequest request)
     {
         var article = await _articleService.ProvisionStockAsync(
-            new ProvisionStockDto(ean, request.Quantity));
+            new ProvisionStockDto(ean, request.Quantity, request.ExpirationDate));
 
         return Ok(article);
     }
@@ -155,7 +163,10 @@ public sealed class ArticlesController : ControllerBase
         [FromBody] InventoryRequest request)
     {
         var article = await _articleService.PerformInventoryAsync(
-            new InventoryDto(ean, request.CountedQuantity));
+            new InventoryDto(
+                ean,
+                request.CountedQuantity,
+                request.CountedBatches));
 
         return Ok(article);
     }
@@ -170,6 +181,23 @@ public sealed class ArticlesController : ControllerBase
     {
         var article = await _articleService.RecordSaleAsync(
             new SaleStockDto(ean, request.Quantity));
+
+        return Ok(article);
+    }
+
+    [HttpPut("{ean}/batches/{batchId:guid}/dlc")]
+    [ProducesResponseType(typeof(ArticleResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ArticleResponseDto>> UpdateBatchDlc(
+        string ean,
+        Guid batchId,
+        [FromBody] UpdateBatchDlcRequest request)
+    {
+        var article = await _articleService.UpdateBatchDlcAsync(
+            ean,
+            batchId,
+            new UpdateBatchDlcDto(request.NewExpirationDate));
 
         return Ok(article);
     }

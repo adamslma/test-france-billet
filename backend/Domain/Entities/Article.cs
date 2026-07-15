@@ -31,7 +31,24 @@ public abstract class Article
 
     public IReadOnlyCollection<StockMovement> StockMovements => _stockMovementsView;
 
-    public void AddProvisioning(int quantity)
+    public abstract ArticleType Type { get; }
+
+    public abstract bool RequiresExpirationDate { get; }
+
+    public int MaximumSaleQuantity => CalculateSellableStock();
+
+    public bool CanBeSold => MaximumSaleQuantity > 0;
+
+    public abstract void UpdateDetails(
+        string name,
+        Money priceHt,
+        ArticleType? requestedType,
+        ConsumptionType? consumptionType,
+        PackagingLevel? packagingLevel);
+
+    public abstract void Provision(int? quantity, ExpirationDate? expirationDate);
+
+    protected void RecordProvisioning(int quantity)
     {
         EnsureStrictlyPositive(quantity, "A provisioning quantity must be greater than zero.");
 
@@ -43,7 +60,7 @@ public abstract class Article
         AddMovement(MovementType.Provisioning, quantity);
     }
 
-    public void RecordSale(int quantity)
+    public virtual void RecordSale(int quantity)
     {
         EnsureStrictlyPositive(quantity, "A sale quantity must be greater than zero.");
 
@@ -55,7 +72,7 @@ public abstract class Article
         AddMovement(MovementType.Sale, quantity);
     }
 
-    public void PerformInventory(int countedQuantity)
+    public virtual void PerformInventory(int countedQuantity)
     {
         if (countedQuantity < 0)
         {
@@ -63,6 +80,31 @@ public abstract class Article
         }
 
         AddMovement(MovementType.InventoryAdjustment, countedQuantity);
+    }
+
+    public virtual void PerformInventory(
+        int? countedQuantity,
+        IEnumerable<BatchInventoryCount>? countedBatches)
+    {
+        if (countedBatches is not null)
+        {
+            throw new DomainException(
+                "A non-food article inventory cannot contain food batch counts.");
+        }
+
+        if (!countedQuantity.HasValue)
+        {
+            throw new DomainException("An inventory quantity is required.");
+        }
+
+        PerformInventory(countedQuantity.Value);
+    }
+
+    public virtual void UpdateBatchExpirationDate(
+        Guid batchId,
+        ExpirationDate newExpirationDate)
+    {
+        throw new DomainException("Only food articles can contain food batches.");
     }
 
     public int CalculateCurrentStock()
@@ -105,12 +147,12 @@ public abstract class Article
 
     protected Money ApplyVat(VatRate vatRate) => PriceHt.AddVat(vatRate);
 
-    private void AddMovement(MovementType type, int quantity)
+    protected void AddMovement(MovementType type, int quantity)
     {
         _stockMovements.Add(new StockMovement(type, quantity, DateTimeOffset.UtcNow));
     }
 
-    private static void EnsureStrictlyPositive(int quantity, string errorMessage)
+    protected static void EnsureStrictlyPositive(int quantity, string errorMessage)
     {
         if (quantity <= 0)
         {

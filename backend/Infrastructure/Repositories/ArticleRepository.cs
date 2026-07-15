@@ -19,15 +19,13 @@ public sealed class ArticleRepository : IArticleRepository
     {
         ArgumentNullException.ThrowIfNull(ean);
 
-        return await _dbContext.Articles
-            .Include(article => article.StockMovements)
+        return await AggregateQuery()
             .SingleOrDefaultAsync(article => article.Ean13 == ean);
     }
 
     public async Task<IReadOnlyCollection<Article>> GetAllAsync()
     {
-        return await _dbContext.Articles
-            .Include(article => article.StockMovements)
+        return await AggregateQuery()
             .ToArrayAsync();
     }
 
@@ -62,6 +60,14 @@ public sealed class ArticleRepository : IArticleRepository
 
         _dbContext.Articles.Remove(article);
         await _dbContext.SaveChangesAsync();
+    }
+
+    private IQueryable<Article> AggregateQuery()
+    {
+        return _dbContext.Articles
+            .Include(article => article.StockMovements)
+            .Include(article => ((FoodArticle)article).Batches)
+            .AsSplitQuery();
     }
 
     private async Task TrackAsync(Article article)

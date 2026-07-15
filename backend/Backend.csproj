@@ -19,7 +19,6 @@
     <Content Remove="Domain\**\*" />
     <Content Remove="Infrastructure\**\*" />
     <ProjectReference Include="Application\Application.csproj" />
-    <ProjectReference Include="Domain\Domain.csproj" />
     <ProjectReference Include="Infrastructure\Infrastructure.csproj" />
   </ItemGroup>
 

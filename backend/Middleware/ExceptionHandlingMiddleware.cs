@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using StockManagement.Application.Exceptions;
-using StockManagement.Domain.Exceptions;
 
 namespace StockManagement.Api.Middleware;
 
@@ -33,7 +32,8 @@ public sealed class ExceptionHandlingMiddleware
     {
         var (statusCode, title) = exception switch
         {
-            DomainException => (StatusCodes.Status400BadRequest, "Business rule violation"),
+            _ when ApplicationExceptionClassifier.IsBusinessRuleViolation(exception) =>
+                (StatusCodes.Status400BadRequest, "Business rule violation"),
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "Invalid request"),
             ArticleNotFoundException => (StatusCodes.Status404NotFound, "Article not found"),
             ArticleAlreadyExistsException => (StatusCodes.Status409Conflict, "Article already exists"),
